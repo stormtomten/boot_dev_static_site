@@ -1,0 +1,145 @@
+import unittest
+
+from inline_markdown import (
+    extract_markdown_images,
+    extract_markdown_links,
+    split_nodes_delimiter,
+)
+from textnode import TextNode, TextType
+
+
+class TestSplitNodes(unittest.TestCase):
+    def test_split_code_delimiter(self):
+        input_nodes = [TextNode("This is `code` text", TextType.TEXT)]
+        expected = [
+            TextNode("This is ", TextType.TEXT),
+            TextNode("code", TextType.CODE),
+            TextNode(" text", TextType.TEXT),
+        ]
+        result = split_nodes_delimiter(input_nodes, "`", TextType.CODE)
+
+        assert len(result) == len(expected)
+        for res_node, exp_node in zip(result, expected):
+            assert res_node.text == exp_node.text
+            assert res_node.text_type == exp_node.text_type
+
+    def test_split_bold_delimiter(self):
+        input_nodes = [TextNode("This is **bold** text", TextType.TEXT)]
+        expected = [
+            TextNode("This is ", TextType.TEXT),
+            TextNode("bold", TextType.BOLD),
+            TextNode(" text", TextType.TEXT),
+        ]
+        result = split_nodes_delimiter(input_nodes, "**", TextType.BOLD)
+
+        assert len(result) == len(expected)
+        for res_node, exp_node in zip(result, expected):
+            assert res_node.text == exp_node.text
+            assert res_node.text_type == exp_node.text_type
+
+    def test_split_italic_with_two_and_at_end_delimiter(self):
+        input_nodes = [
+            TextNode("This is _italic_ text with some more _italic_", TextType.TEXT)
+        ]
+        expected = [
+            TextNode("This is ", TextType.TEXT),
+            TextNode("italic", TextType.ITALIC),
+            TextNode(" text with some more ", TextType.TEXT),
+            TextNode("italic", TextType.ITALIC),
+            # TextNode("", TextType.TEXT),
+        ]
+        result = split_nodes_delimiter(input_nodes, "_", TextType.ITALIC)
+
+        assert len(result) == len(expected)
+        for res_node, exp_node in zip(result, expected):
+            assert res_node.text == exp_node.text
+            assert res_node.text_type == exp_node.text_type
+
+    def test_bold_plus_code_delimiter(self):
+        input_nodes = [TextNode("word with **bold** and `code`", TextType.TEXT)]
+        # First, process code
+        step1 = split_nodes_delimiter(input_nodes, "`", TextType.CODE)
+        # Then, process bold on the resulting nodes
+        final_result = split_nodes_delimiter(step1, "**", TextType.BOLD)
+        # Now, check the output structure
+
+        expected = [
+            TextNode("word with ", TextType.TEXT),
+            TextNode("bold", TextType.BOLD),
+            TextNode(" and ", TextType.TEXT),
+            TextNode("code", TextType.CODE),
+            # TextNode("", TextType.TEXT),
+        ]
+
+        assert len(final_result) == len(expected)
+        for res_node, exp_node in zip(final_result, expected):
+            assert res_node.text == exp_node.text
+            assert res_node.text_type == exp_node.text_type
+
+    def test_split_code_delimiter_invalid_markdown(self):
+        input_nodes = [
+            TextNode("This is `code text`", TextType.TEXT),
+            TextNode("this is `bad markdown", TextType.TEXT),
+        ]
+
+        with self.assertRaises(Exception) as context:
+            split_nodes_delimiter(input_nodes, "`", TextType.CODE)
+        self.assertEqual(
+            str(context.exception),
+            "Invalid MarkDown syntax",
+            r"(?<!!)\[([^\[\]]*)\]\(([^\(\)]*)\)",
+        )
+
+    def test_extract_markdown_images(self):
+        matches = extract_markdown_images(
+            "This is text with an ![image](https://i.imgur.com/zjjcJKZ.png)"
+        )
+        self.assertListEqual([("image", "https://i.imgur.com/zjjcJKZ.png")], matches)
+
+    def test_extract_markdown_two_images(self):
+        matches = extract_markdown_images(
+            "This is text with a ![rick roll](https://i.imgur.com/aKaOqIh.gif) and ![obi wan](https://i.imgur.com/fJRm4Vk.jpeg)"
+        )
+        self.assertListEqual(
+            [
+                ("rick roll", "https://i.imgur.com/aKaOqIh.gif"),
+                ("obi wan", "https://i.imgur.com/fJRm4Vk.jpeg"),
+            ],
+            matches,
+        )
+        non_matches = extract_markdown_images(
+            "This is text with a link [to boot dev](https://www.boot.dev) and [to youtube](https://www.youtube.com/@bootdotdev)"
+        )
+        self.assertNotEqual(
+            [
+                ("to boot dev", "https://www.boot.dev"),
+                ("to youtube", "https://www.youtube.com/@bootdotdev"),
+            ],
+            non_matches,
+        )
+
+    def test_extract_markdown_links(self):
+        matches = extract_markdown_links(
+            "This is text with a link [to boot dev](https://www.boot.dev) and [to youtube](https://www.youtube.com/@bootdotdev)"
+        )
+        self.assertEqual(
+            [
+                ("to boot dev", "https://www.boot.dev"),
+                ("to youtube", "https://www.youtube.com/@bootdotdev"),
+            ],
+            matches,
+        )
+        non_matches = extract_markdown_links(
+            "This is text with a ![rick roll](https://i.imgur.com/aKaOqIh.gif) and ![obi wan](https://i.imgur.com/fJRm4Vk.jpeg)"
+        )
+        self.assertNotEqual(
+            [
+                ("rick roll", "https://i.imgur.com/aKaOqIh.gif"),
+                ("obi wan", "https://i.imgur.com/fJRm4Vk.jpeg"),
+            ],
+            non_matches,
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
