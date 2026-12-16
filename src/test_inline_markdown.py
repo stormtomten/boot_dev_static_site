@@ -6,6 +6,7 @@ from inline_markdown import (
     split_nodes_delimiter,
     split_nodes_image,
     split_nodes_link,
+    text_to_textnodes,
 )
 from textnode import TextNode, TextType
 
@@ -368,6 +369,49 @@ class TestSplitNodes(unittest.TestCase):
                 TextNode("This is ", TextType.TEXT),
                 TextNode("a link", TextType.LINK, "https://example.com"),
                 TextNode(" the end", TextType.TEXT),
+            ],
+            new_nodes,
+        )
+
+    def test_text_to_textnodes(self):
+        text = "This is **text** with an _italic_ word and a `code block` and an ![obi wan image](https://i.imgur.com/fJRm4Vk.jpeg) and a [link](https://boot.dev)"
+
+        new_nodes = text_to_textnodes(text)
+
+        self.assertListEqual(
+            [
+                TextNode("This is ", TextType.TEXT),
+                TextNode("text", TextType.BOLD),
+                TextNode(" with an ", TextType.TEXT),
+                TextNode("italic", TextType.ITALIC),
+                TextNode(" word and a ", TextType.TEXT),
+                TextNode("code block", TextType.CODE),
+                TextNode(" and an ", TextType.TEXT),
+                TextNode(
+                    "obi wan image", TextType.IMAGE, "https://i.imgur.com/fJRm4Vk.jpeg"
+                ),
+                TextNode(" and a ", TextType.TEXT),
+                TextNode("link", TextType.LINK, "https://boot.dev"),
+            ],
+            new_nodes,
+        )
+
+    def test_text_to_textnodes_plain_text(self):
+        text = "This is just plain text"
+        new_nodes = text_to_textnodes(text)
+        self.assertListEqual(
+            [TextNode("This is just plain text", TextType.TEXT)], new_nodes
+        )
+
+    def test_text_to_textnodes_code_shields_delimiters(self):
+        text = "Use `snake_case_name` and _real italic_"
+        new_nodes = text_to_textnodes(text)
+        self.assertListEqual(
+            [
+                TextNode("Use ", TextType.TEXT),
+                TextNode("snake_case_name", TextType.CODE),
+                TextNode(" and ", TextType.TEXT),
+                TextNode("real italic", TextType.ITALIC),
             ],
             new_nodes,
         )
