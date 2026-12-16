@@ -6,7 +6,7 @@ from textnode import TextNode, TextType, text_node_to_html_node
 class TestTextNode(unittest.TestCase):
     def test_eq(self):
         node = TextNode("This is a text node", TextType.BOLD)
-        node2 = f"TextNode(This is a text node, bold, None)"
+        node2 = "TextNode(This is a text node, bold, None)"
         self.assertEqual(repr(node), node2)
 
     def test_noteq(self):
@@ -26,7 +26,7 @@ class TestTextNode(unittest.TestCase):
 
     def test_same_url(self):
         node = TextNode("This is one text", TextType.TEXT, "boot.dev")
-        node2 = f"TextNode(This is one text, text, boot.dev)"
+        node2 = "TextNode(This is one text, text, boot.dev)"
         self.assertEqual(repr(node), node2)
 
     def test_dif_text_same_url(self):
