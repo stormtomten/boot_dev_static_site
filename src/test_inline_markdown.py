@@ -272,7 +272,7 @@ class TestSplitNodes(unittest.TestCase):
         new_nodes = split_nodes_link([node])
         self.assertListEqual(
             [
-                TextNode("This is text with an ", TextType.TEXT),
+                TextNode("This is text with a ", TextType.TEXT),
                 TextNode("first", TextType.LINK, "https://example.com/first"),
                 TextNode(" and another ", TextType.TEXT),
                 TextNode("second link", TextType.LINK, "https://example.com/second"),

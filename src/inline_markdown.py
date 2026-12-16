@@ -1,9 +1,10 @@
 import re
+from collections.abc import Callable
 
 from textnode import TextNode, TextType
 
 
-def split_nodes_delimiter(old_nodes, delimiter, text_type):
+def split_nodes_delimiter(old_nodes, delimiter, text_type) -> list[TextNode]:
     new_nodes = []
     for node in old_nodes:
         if node.text_type != TextType.TEXT:
@@ -40,9 +41,38 @@ def extract_markdown_links(text):
     return matches
 
 
-def split_nodes_image(old_nodes):
-    pass
+def split_nodes_image(old_nodes: list[TextNode]) -> list[TextNode]:
+    return _split_nodes(old_nodes, extract_markdown_images, TextType.IMAGE, "!")
 
 
-def split_nodes_link(old_nodes):
-    pass
+def split_nodes_link(old_nodes: list[TextNode]) -> list[TextNode]:
+    return _split_nodes(old_nodes, extract_markdown_links, TextType.LINK)
+
+
+def _split_nodes(
+    old_nodes: list[TextNode],
+    extractor: Callable[[str], list[tuple[str, str]]],
+    text_type: TextType,
+    prefix: str = "",
+) -> list[TextNode]:
+    new_nodes = []
+    for node in old_nodes:
+        if node.text_type != TextType.TEXT:
+            new_nodes.append(node)
+            continue
+        matches = extractor(node.text)
+        if len(matches) == 0:
+            new_nodes.append(node)
+            continue
+        remaining = node.text
+        for label, url in matches:
+            sections = remaining.split(f"{prefix}[{label}]({url})", 1)
+            if len(sections) != 2:
+                raise ValueError("Invalid MarkDown syntax")
+            if sections[0] != "":
+                new_nodes.append(TextNode(sections[0], TextType.TEXT))
+            new_nodes.append(TextNode(label, text_type, url))
+            remaining = sections[1]
+        if remaining != "":
+            new_nodes.append(TextNode(remaining, TextType.TEXT))
+    return new_nodes
