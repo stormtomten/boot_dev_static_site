@@ -5,6 +5,7 @@ from inline_markdown import (
     extract_markdown_links,
     split_nodes_delimiter,
     split_nodes_image,
+    split_nodes_link,
 )
 from textnode import TextNode, TextType
 
@@ -259,6 +260,114 @@ class TestSplitNodes(unittest.TestCase):
                     " the end",
                     TextType.TEXT,
                 ),
+            ],
+            new_nodes,
+        )
+
+    def test_split_links(self):
+        node = TextNode(
+            "This is text with a [first](https://example.com/first) and another [second link](https://example.com/second)",
+            TextType.TEXT,
+        )
+        new_nodes = split_nodes_link([node])
+        self.assertListEqual(
+            [
+                TextNode("This is text with an ", TextType.TEXT),
+                TextNode("first", TextType.LINK, "https://example.com/first"),
+                TextNode(" and another ", TextType.TEXT),
+                TextNode("second link", TextType.LINK, "https://example.com/second"),
+            ],
+            new_nodes,
+        )
+
+    def test_split_links_single_only(self):
+        node = TextNode("[link](https://example.com/link)", TextType.TEXT)
+        new_nodes = split_nodes_link([node])
+        self.assertListEqual(
+            [TextNode("link", TextType.LINK, "https://example.com/link")],
+            new_nodes,
+        )
+
+    def test_split_links_adjacent_links(self):
+        node = TextNode(
+            "[first](https://example.com/first)[second link](https://example.com/second)",
+            TextType.TEXT,
+        )
+        new_nodes = split_nodes_link([node])
+        self.assertListEqual(
+            [
+                TextNode("first", TextType.LINK, "https://example.com/first"),
+                TextNode("second link", TextType.LINK, "https://example.com/second"),
+            ],
+            new_nodes,
+        )
+
+    def test_split_links_adjacent_links_whitespace(self):
+        node = TextNode(
+            "[first](https://example.com/first) [second link](https://example.com/second)",
+            TextType.TEXT,
+        )
+        new_nodes = split_nodes_link([node])
+        self.assertListEqual(
+            [
+                TextNode("first", TextType.LINK, "https://example.com/first"),
+                TextNode(" ", TextType.TEXT),
+                TextNode("second link", TextType.LINK, "https://example.com/second"),
+            ],
+            new_nodes,
+        )
+
+    def test_split_links_start_end(self):
+        node = TextNode(
+            "[first](https://example.com/first) some text [second link](https://example.com/second)",
+            TextType.TEXT,
+        )
+        new_nodes = split_nodes_link([node])
+        self.assertListEqual(
+            [
+                TextNode("first", TextType.LINK, "https://example.com/first"),
+                TextNode(" some text ", TextType.TEXT),
+                TextNode("second link", TextType.LINK, "https://example.com/second"),
+            ],
+            new_nodes,
+        )
+
+    def test_split_links_no_link(self):
+        node = TextNode("There's no link here!", TextType.TEXT)
+        new_nodes = split_nodes_link([node])
+        self.assertListEqual(
+            [TextNode("There's no link here!", TextType.TEXT)], new_nodes
+        )
+
+    def test_split_links_ignores_images(self):
+        node = TextNode(
+            "This is an ![image](https://i.imgur.com/3elNhQu.png) not a link but [this is](https://example.com)",
+            TextType.TEXT,
+        )
+        new_nodes = split_nodes_link([node])
+        self.assertListEqual(
+            [
+                TextNode(
+                    "This is an ![image](https://i.imgur.com/3elNhQu.png) not a link but ",
+                    TextType.TEXT,
+                ),
+                TextNode("this is", TextType.LINK, "https://example.com"),
+            ],
+            new_nodes,
+        )
+
+    def test_split_links_preserve_non_text_node(self):
+        node = TextNode(
+            "This is [a link](https://example.com) the end",
+            TextType.TEXT,
+        )
+        new_nodes = split_nodes_link([TextNode("bold", TextType.BOLD), node])
+        self.assertListEqual(
+            [
+                TextNode("bold", TextType.BOLD),
+                TextNode("This is ", TextType.TEXT),
+                TextNode("a link", TextType.LINK, "https://example.com"),
+                TextNode(" the end", TextType.TEXT),
             ],
             new_nodes,
         )
